@@ -44,6 +44,34 @@ function expandHome(path, home) {
   return s
 }
 
+// A folder chosen in settings. Empty means the usual places. Otherwise an
+// absolute path, or one written from home ("~/Books"). null is not a path
+// the reader can scan: a relative one would depend on wherever the shell
+// was started.
+function folderSetting(text) {
+  var s = String(text == null ? "" : text).replace(/\r\n/g, "\n").trim()
+  if (s.indexOf("\0") >= 0 || s.indexOf("\n") >= 0 || s.length > 4096) return null
+  if (s === "") return ""
+  while (s.length > 1 && s.charAt(s.length - 1) === "/") s = s.substring(0, s.length - 1)
+  if (s === "~" || s.indexOf("~/") === 0 || s.charAt(0) === "/") return s
+  return null
+}
+
+// The bar entry with the folder replaced, and every other saved key kept.
+// `id` is put back by the shell when it writes the entry.
+function entryWithFolder(entry, folder) {
+  var next = {}
+  var src = entry && typeof entry === "object" ? entry : {}
+  for (var key in src) {
+    if (key === "id") continue
+    var value = src[key]
+    var kind = typeof value
+    if (kind === "string" || kind === "number" || kind === "boolean") next[key] = value
+  }
+  next.folder = folder
+  return next
+}
+
 // ---------------------------------------------------------------- state
 
 function isObject(value) {

@@ -38,6 +38,16 @@ eq("path round trip", F.fileUrlToPath(F.pathToFileUrl("/x/é [1] {2}.epub")), "/
 eq("expand home", F.expandHome("~/Books", "/home/u"), "/home/u/Books");
 eq("expand bare tilde", F.expandHome("~", "/home/u"), "/home/u");
 eq("expand leaves absolute", F.expandHome("/data/books", "/home/u"), "/data/books");
+eq("folder setting keeps an absolute path and a home path",
+   [F.folderSetting("  ~/Books/  "), F.folderSetting("/data/books"), F.folderSetting("~")],
+   ["~/Books", "/data/books", "~"]);
+eq("an empty folder setting means the usual places", F.folderSetting("   "), "");
+eq("a relative folder setting is refused",
+   [F.folderSetting("Books"), F.folderSetting("../Books"), F.folderSetting("~Books"), F.folderSetting("~/Books\n/etc")],
+   [null, null, null, null]);
+eq("a new folder keeps the entry's other keys",
+   F.entryWithFolder({ id: "clumzeez.reader", fontSize: 15, folder: "" }, "~/Library"),
+   { fontSize: 15, folder: "~/Library" });
 
 // ---- settings
 eq("a new state has every setting at its default", [F.emptyState().paged, F.emptyState().look], [false, "auto"]);

@@ -242,8 +242,8 @@ Item {
     function test_6_the_folder_and_the_free_libraries_open_outside() {
       var before = Quickshell.execLog.length
       keyClick("s")
-      goTo("folder")
-      verify(settings.rows[settings.cursor].note !== "")
+      goTo("open")
+      compare(settings.rows[settings.cursor].label, "Open book folder")
       keyClick(Qt.Key_Return)
       compare(Quickshell.execLog.length, before + 1)
       var asked = Quickshell.execLog[before]
@@ -349,6 +349,66 @@ Item {
       compare(content.view, "library")
       keyClick("b")
       compare(content.view, "reader")
+    }
+
+    // Named to sort after the other cases: it rewrites the saved folder and
+    // puts the empty one back before it returns.
+    function test_z_the_book_folder_can_be_changed() {
+      host.settings = ({ fontSize: 15 })
+      tryCompare(service, "configuredFontPx", 15)
+      if (!widget.opened) {
+        widget.open()
+        tryVerify(function() { return widget.opened }, 3000)
+      }
+      content = root.find(host.popouts[0], "PanelContent")
+      verify(content !== null)
+      if (content.view !== "settings") keyClick("s")
+      compare(content.view, "settings")
+      settings = root.find(host.popouts[0], "SettingsView")
+      verify(settings !== null)
+      goTo("folder")
+      compare(settings.rows[settings.cursor].label, "Book folder")
+      verify(settings.rows[settings.cursor].note !== "")
+      keyClick(Qt.Key_Return)
+      tryVerify(function() { return settings.editingFolder && settings.folderField && settings.folderField.activeFocus }, 2000)
+
+      settings.folderField.text = "not a path"
+      settings.commitFolder()
+      verify(settings.editingFolder)
+      compare(service.folder, "")
+      compare(service.notice, "Use a path like ~/Books")
+
+      settings.folderField.text = "~/Library/"
+      keyClick(Qt.Key_Return)
+      tryVerify(function() { return !settings.editingFolder }, 2000)
+      compare(service.folder, "~/Library")
+      compare(host.settings.folder, "~/Library")
+      compare(host.settings.fontSize, 15)
+      compare(settings.rows[rowOf("folder")].note, "~/Library")
+
+      goTo("folder")
+      keyClick(Qt.Key_Return)
+      tryVerify(function() { return settings.folderField && settings.folderField.activeFocus }, 2000)
+      compare(settings.folderField.text, "~/Library")
+      settings.folderField.text = "/tmp/reader-books"
+      keyClick(Qt.Key_Escape)
+      tryVerify(function() { return !settings.editingFolder }, 2000)
+      compare(service.folder, "~/Library")
+
+      goTo("folder")
+      keyClick(Qt.Key_Return)
+      tryVerify(function() { return settings.editingFolder }, 2000)
+      settings.folderField.text = "   "
+      keyClick(Qt.Key_Return)
+      tryVerify(function() { return !settings.editingFolder }, 2000)
+      compare(service.folder, "")
+      compare(host.settings.folder, "")
+      compare(host.settings.fontSize, 15)
+      compare(service.notice, "Using the usual folders")
+
+      host.settings = ({})
+      tryCompare(service, "configuredFontPx", 0)
+      compare(service.folder, "")
     }
   }
 }

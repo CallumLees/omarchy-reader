@@ -32,7 +32,8 @@ same chord on the line before.
 
 Reader looks in `~/Books`, `~/Documents/Books`, `~/Documents/EPUB`,
 `~/Documents/Ebooks` and `~/Calibre Library`, including their subfolders.
-To use another folder:
+To use another folder, open Settings and edit Book folder. Leave it empty
+to go back to the folders above. The same choice from a terminal:
 
 ```sh
 omarchy bar set clumzeez.reader folder ~/path/to/books

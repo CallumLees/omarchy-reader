@@ -138,7 +138,7 @@ Item {
       lineHeight: 1.4
       text: view.service && view.service.folder
         ? "Nothing readable was found in " + view.service.folder + "."
-        : "Put ebooks in ~/Books or ~/Documents/Books and press r,\nor choose another folder with\nomarchy bar set clumzeez.reader folder ~/your/books"
+        : "Put ebooks in ~/Books or ~/Documents/Books and press r,\nor set the folder in Settings"
     }
   }
 }

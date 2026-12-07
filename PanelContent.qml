@@ -39,7 +39,7 @@ Item {
   property string noticed: ""
   readonly property string view: settingsOpen ? "settings"
     : (!service || service.view === "library" ? "library" : (contentsOpen ? "contents" : "reader"))
-  readonly property bool editing: search.activeFocus
+  readonly property bool editing: search.activeFocus || settings.editingFolder
 
   // ---- called by the bar widget
 
@@ -225,6 +225,7 @@ Item {
   }
 
   function closeSettings() {
+    settings.cancelFolder()
     settingsOpen = false
   }
 
@@ -237,6 +238,7 @@ Item {
   }
 
   onViewChanged: {
+    if (view !== "settings") settings.cancelFolder()
     search.text = ""
     if (search.activeFocus) leaveSearch()
     if (view === "library") {
@@ -372,24 +374,6 @@ Item {
       onClicked: root.contentsOpen ? root.closeContents() : root.openContents()
     }
 
-    Button {
-      id: backButton
-      anchors.right: rightButton.left
-      anchors.rightMargin: Style.space(2)
-      anchors.verticalCenter: parent.verticalCenter
-      width: Style.space(28)
-      implicitHeight: Style.space(28)
-      horizontalPadding: 0
-      verticalPadding: 0
-      visible: root.view === "reader" && root.service && root.service.canGoBack
-      iconText: String.fromCodePoint(0xF0311)
-      foreground: root.accent
-      accent: root.accent
-      fontFamily: root.fontFamily
-      tooltipText: "Back to where you were"
-      onClicked: root.service.goBack()
-    }
-
     // The contents from a book; the settings from the library.
     Button {
       id: rightButton
@@ -516,8 +500,10 @@ Item {
       dim: root.dim
       accent: root.accent
       fontFamily: root.fontFamily
+      barSettings: root.host ? root.host.settings : null
       onHandedOff: if (root.host) root.host.close()
       onKeysRequested: root.keysOpen = true
+      onEditFinished: root.leaveSearch()
     }
 
     KeySheet {
