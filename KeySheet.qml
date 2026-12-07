@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import "Reader.js" as Reader
 
 // Every key Reader answers to, in two columns. Shown over whatever view is
@@ -7,9 +8,9 @@ import "Reader.js" as Reader
 Item {
   id: sheet
 
-  property color fg: Color.foreground
+  property color fg: Commons.Color.foreground
   property color dim: Qt.darker(fg, 1.5)
-  property color accent: Color.accent
+  property color accent: Commons.Color.accent
   property string fontFamily: Style.font.family
 
   readonly property var sections: Reader.keySheet()

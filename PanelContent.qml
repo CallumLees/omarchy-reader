@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "Reader.js" as Reader
 
@@ -22,9 +23,9 @@ Item {
   readonly property string look: service ? service.look : "auto"
   readonly property bool papered: look === "day" || look === "night"
   readonly property color paper: look === "day" ? "#f4efe4" : (look === "night" ? "#0d0d0e" : "transparent")
-  readonly property color fg: look === "day" ? "#2a2520" : (look === "night" ? "#b9b2a5" : (host ? host.fg : Color.foreground))
+  readonly property color fg: look === "day" ? "#2a2520" : (look === "night" ? "#b9b2a5" : (host ? host.fg : Commons.Color.foreground))
   readonly property color dim: look === "day" ? "#857c70" : (look === "night" ? "#6e6960" : Qt.darker(fg, 1.5))
-  readonly property color accent: look === "day" ? "#a2501a" : (look === "night" ? "#c7a56f" : Color.accent)
+  readonly property color accent: look === "day" ? "#a2501a" : (look === "night" ? "#c7a56f" : Commons.Color.accent)
   readonly property string fontFamily: host ? host.fontFamily : Style.font.family
   readonly property int fontPx: service && service.fontPx > 0 ? service.fontPx : Style.font.subtitle
 

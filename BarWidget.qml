@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "Reader.js" as Reader
 
@@ -22,8 +23,11 @@ Panel {
   // widget can be newer than the service it finds. Nothing is built on a
   // service that does not say it has what this widget needs.
   readonly property bool serviceFits: service !== null && service.apiVersion === 6
-  readonly property color fg: bar ? bar.foreground : Color.foreground
+  readonly property color fg: bar ? bar.foreground : Commons.Color.foreground
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
+  // Left and right bars. BarIconButton and KeyboardPanel lay themselves out
+  // from the bar's own flag; this mirrors it for the widget's own use.
+  readonly property bool vertical: bar ? bar.vertical : false
 
   // The content is built on first open and then kept, so reopening is
   // instant and nothing is torn down under the closing fade.
@@ -59,9 +63,16 @@ Panel {
     }
   }
 
+  // The scoped bar facade of Omarchy 4.5 / 4.6+ does not offer this call, so
+  // it is only made where it exists.
+  function suppressCenterReveal(on) {
+    if (bar && typeof bar.setCenterHoverRevealSuppressed === "function")
+      bar.setCenterHoverRevealSuppressed(on)
+  }
+
   // The bar's flag is shared: a widget rebuilt while its popout is open must
   // not leave it set.
-  Component.onDestruction: if (opened && bar) bar.setCenterHoverRevealSuppressed(false)
+  Component.onDestruction: if (opened) suppressCenterReveal(false)
 
   // Reacting to the state rather than overriding open()/close(): the base
   // type calls its own close() when another popout takes over.
@@ -72,10 +83,10 @@ Panel {
       if (serviceFits) service.activate()
       if (content.item) content.item.shown()
       Qt.callLater(function() {
-        if (root.opened && root.bar) root.bar.setCenterHoverRevealSuppressed(true)
+        if (root.opened) root.suppressCenterReveal(true)
       })
     } else {
-      if (bar) bar.setCenterHoverRevealSuppressed(false)
+      suppressCenterReveal(false)
       if (content.item) content.item.hidden()
       if (serviceFits) service.commit()
     }

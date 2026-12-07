@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import "Reader.js" as Reader
 
 // One book in the library grid: its cover (or a drawn one when the book has
@@ -12,9 +13,9 @@ Item {
   property real progress: 0
   property int coverWidth: 140
   property int coverHeight: 210
-  property color fg: Color.foreground
+  property color fg: Commons.Color.foreground
   property color dim: Qt.darker(fg, 1.5)
-  property color accent: Color.accent
+  property color accent: Commons.Color.accent
   property string fontFamily: Style.font.family
 
   signal clicked()
@@ -113,7 +114,7 @@ Item {
       anchors.margins: Style.space(6)
       width: tag.implicitWidth + Style.space(8)
       height: tag.implicitHeight + Style.space(4)
-      color: Util.alpha(Color.background, 0.82)
+      color: Util.alpha(Commons.Color.background, 0.82)
 
       Text {
         id: tag

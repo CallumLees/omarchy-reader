@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import "Reader.js" as Reader
 
 // One block of a book: a paragraph, heading, list item, picture, rule,
@@ -13,9 +14,9 @@ Item {
   property bool first: false
   property int fontPx: 13
   property real maxPictureHeight: 600
-  property color fg: Color.foreground
+  property color fg: Commons.Color.foreground
   property color dim: Qt.darker(fg, 1.5)
-  property color accent: Color.accent
+  property color accent: Commons.Color.accent
   property string fontFamily: Style.font.family
 
   // The part of this block inside the reader's selection: { from, to } with

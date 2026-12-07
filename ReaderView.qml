@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import "Reader.js" as Reader
 
 // The book: a list of blocks, one delegate each, built only for what is on
@@ -25,9 +26,9 @@ Item {
 
   property var service: null
   property int fontPx: Style.font.subtitle
-  property color fg: Color.foreground
+  property color fg: Commons.Color.foreground
   property color dim: Qt.darker(fg, 1.5)
-  property color accent: Color.accent
+  property color accent: Commons.Color.accent
   property string fontFamily: Style.font.family
   property bool lightPage: false
   readonly property bool paged: service ? service.paged === true : false
