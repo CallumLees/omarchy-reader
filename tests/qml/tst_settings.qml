@@ -3,9 +3,9 @@ import QtTest
 import Quickshell
 import ReaderHarness
 
-// The settings, the key sheet and the ways out to the desktop, by keyboard
-// and by mouse. Nothing here runs a program: what would be opened or copied
-// is only recorded.
+// The settings (over the library and over a book), the key sheet and the ways
+// out to the desktop, by keyboard and by mouse. Nothing here runs a program:
+// what would be opened or copied is only recorded.
 Item {
   id: root
   width: 1280
@@ -46,6 +46,17 @@ Item {
     return null
   }
 
+  // The first thing on show in `item` that answers to `test`.
+  function showing(item, test) {
+    if (!item.visible) return null
+    if (test(item)) return item
+    for (var i = 0; i < item.children.length; i++) {
+      var hit = showing(item.children[i], test)
+      if (hit) return hit
+    }
+    return null
+  }
+
   TestCase {
     name: "Settings"
     when: windowShown
@@ -66,22 +77,30 @@ Item {
       tryVerify(function() { return done }, 5000)
     }
 
-    function rowOf(id, skip) {
-      var left = skip || 0
-      for (var i = 0; i < settings.rows.length; i++) {
-        if (settings.rows[i].id !== id) continue
-        if (left === 0) return i
-        left--
-      }
-      return -1
+    // It fades in, so it is not there to be found at once.
+    function findMenu() {
+      tryVerify(function() {
+        settings = root.find(host.popouts[0], "SettingsMenu")
+        return settings !== null
+      }, 2000)
     }
 
-    function goTo(id, skip) {
-      var target = rowOf(id, skip)
-      verify(target >= 0, "a row called " + id)
-      settings.moveToEdge(false)
-      for (var guard = 0; settings.cursor !== target && guard < 40; guard++) keyClick(Qt.Key_Down)
-      compare(settings.cursor, target)
+    // Text on the menu, and a click on it.
+    function word(text) {
+      return root.showing(settings, function(item) { return item.text === text && item.elide !== undefined })
+    }
+
+    function click(text) {
+      tryVerify(function() { return word(text) !== null }, 2000, "the menu says " + text)
+      var item = word(text)
+      mouseClick(item, item.width / 2, item.height / 2)
+    }
+
+    function goTo(stop) {
+      verify(settings.stops.indexOf(stop) >= 0, "a stop called " + stop)
+      keyClick(Qt.Key_Home)
+      for (var guard = 0; settings.at !== stop && guard < 40; guard++) keyClick(Qt.Key_Down)
+      compare(settings.at, stop)
     }
 
     function initTestCase() {
@@ -93,49 +112,70 @@ Item {
       tryVerify(function() { return service.books.length === 9 }, 8000)
       content = root.find(host.popouts[0], "PanelContent")
       verify(content !== null)
+      keyClick("s")
+      findMenu()
+      keyClick("s")
+      verify(!content.settingsOpen)
     }
 
-    function test_1_s_opens_the_settings_and_the_cursor_skips_titles() {
+    function test_1_s_opens_the_settings_over_the_library() {
       compare(content.view, "library")
       keyClick("s")
-      compare(content.view, "settings")
-      settings = root.find(host.popouts[0], "SettingsView")
-      verify(settings !== null)
-      compare(settings.rows[0].kind, "head")
-      compare(settings.rows[settings.cursor].id, "paged")
+      verify(content.settingsOpen)
+      // They hang over the library, which stays where it was.
+      compare(content.view, "library")
+      verify(root.find(content, "LibraryView") !== null)
+      compare(settings.stops, ["size", "paged", "look", "folder", "open", "site0", "site1", "site2", "keys"])
+      compare(settings.at, "size")
       keyClick(Qt.Key_Up)
-      compare(settings.rows[settings.cursor].id, "paged")
+      compare(settings.at, "size")
       keyClick(Qt.Key_Down)
-      compare(settings.rows[settings.cursor].id, "look")
+      compare(settings.at, "paged")
       keyClick(Qt.Key_J)
-      compare(settings.rows[settings.cursor].id, "size")
-      keyClick(Qt.Key_Down)
-      verify(settings.rows[settings.cursor].kind !== "head")
-      // Below the last row the cursor rests on the link in the corner.
+      compare(settings.at, "look")
       keyClick(Qt.Key_End)
-      verify(settings.onKeys)
+      compare(settings.at, "keys")
+      keyClick(Qt.Key_Down)
+      compare(settings.at, "keys")
       keyClick(Qt.Key_Up)
-      compare(settings.rows[settings.cursor].label, "Project Gutenberg")
-      keyClick(Qt.Key_Down)
-      verify(settings.onKeys)
-      keyClick(Qt.Key_Down)
-      verify(settings.onKeys)
-      // No row carries a key beside it.
-      for (var r = 0; r < settings.rows.length; r++) verify(settings.rows[r].hint === undefined)
-      compare(settings.rows.filter(function(row) { return row.id === "site" }).length, 3)
-      compare(settings.rows.filter(function(row) { return row.kind === "head" }).map(function(row) { return row.label }),
-              ["Reading", "Library", "Free books"])
+      compare(settings.at, "site2")
       keyClick(Qt.Key_Home)
-      compare(settings.rows[settings.cursor].id, "paged")
+      compare(settings.at, "size")
+      var names = ["Text size", "Layout", "Colours", "Book folder", "Open in the file manager", "Free books",
+                   "Global Grey", "Standard Ebooks", "Project Gutenberg", "Keyboard shortcuts"]
+      for (var i = 0; i < names.length; i++) verify(word(names[i]) !== null, names[i])
       shot("30-settings")
     }
 
-    function test_2_rows_change_what_they_say() {
+    function test_2_each_setting_changes_by_keyboard() {
+      compare(settings.at, "size")
+      var size = content.fontPx
+      compare(word("Reset"), null)
+      keyClick(Qt.Key_Right)
+      compare(content.fontPx, size + 1)
+      verify(word("Reset") !== null)
+      keyClick(Qt.Key_Left)
+      keyClick(Qt.Key_Left)
+      compare(content.fontPx, size - 1)
+      keyClick(Qt.Key_Return)
+      compare(content.fontPx, size)
+      keyClick("+")
+      compare(content.fontPx, size + 1)
+      keyClick("-")
+      keyClick("-")
+      compare(content.fontPx, size - 1)
+      keyClick("0")
+      compare(service.fontPx, 0)
+      compare(content.fontPx, size)
+
+      goTo("paged")
       compare(service.paged, false)
       keyClick(Qt.Key_Return)
       compare(service.paged, true)
       keyClick(Qt.Key_Space)
       compare(service.paged, false)
+      keyClick(Qt.Key_Right)
+      compare(service.paged, true)
       keyClick(Qt.Key_Right)
       compare(service.paged, true)
       keyClick(Qt.Key_Left)
@@ -153,16 +193,8 @@ Item {
       compare(service.look, "night")
       keyClick(Qt.Key_Return)
       compare(service.look, "auto")
-
-      goTo("size")
-      var size = content.fontPx
-      keyClick(Qt.Key_Right)
-      compare(content.fontPx, size + 1)
       keyClick(Qt.Key_Left)
-      keyClick(Qt.Key_Left)
-      compare(content.fontPx, size - 1)
-      keyClick("0")
-      compare(service.fontPx, 0)
+      compare(service.look, "auto")
     }
 
     function test_3_what_was_set_is_what_is_saved() {
@@ -182,18 +214,29 @@ Item {
     }
 
     function test_4_the_letters_work_from_anywhere() {
+      verify(content.settingsOpen)
       keyClick("d")
       compare(service.look, "day")
+      compare(service.notice, "Day")
       keyClick("D")
       compare(service.look, "night")
       keyClick("d")
       compare(service.look, "auto")
+      compare(service.notice, "Omarchy")
       keyClick("p")
       compare(service.paged, true)
       keyClick("P")
       compare(service.paged, false)
+      // The search is under the menu, so going to it puts the menu away.
+      keyClick("/")
+      verify(!content.settingsOpen)
+      verify(content.editing)
+      keyClick(Qt.Key_Escape)
+      verify(!content.editing)
       keyClick("s")
-      compare(content.view, "library")
+      verify(content.settingsOpen)
+      keyClick("s")
+      verify(!content.settingsOpen)
       keyClick("p")
       compare(service.paged, true)
       keyClick("p")
@@ -201,26 +244,28 @@ Item {
     }
 
     function test_5_escape_leaves_one_thing_at_a_time() {
+      // The keys, from the menu's last line and by their own key.
       keyClick("s")
-      compare(content.view, "settings")
-      // The link in the corner, by keyboard and by mouse.
       keyClick(Qt.Key_End)
       keyClick(Qt.Key_Return)
-      verify(content.keysOpen)
+      verify(content.keysOpen && !content.settingsOpen)
       keyClick(Qt.Key_Escape)
       verify(!content.keysOpen)
-      mouseClick(settings, settings.width - 30, settings.height - 12)
-      verify(content.keysOpen)
+      keyClick("s")
+      click("Keyboard shortcuts")
+      verify(content.keysOpen && !content.settingsOpen)
       keyClick(Qt.Key_Escape)
+      keyClick("s")
       keyClick("?")
-      verify(content.keysOpen)
+      verify(content.keysOpen && !content.settingsOpen)
       shot("33-keys")
       keyClick(Qt.Key_Escape)
       verify(!content.keysOpen)
-      compare(content.view, "settings")
-      verify(widget.opened)
-      keyClick(Qt.Key_Escape)
       compare(content.view, "library")
+      keyClick("s")
+      verify(content.settingsOpen)
+      keyClick(Qt.Key_Escape)
+      verify(!content.settingsOpen)
       verify(widget.opened)
       keyClick(Qt.Key_Escape)
       tryVerify(function() { return !widget.opened }, 3000)
@@ -230,8 +275,7 @@ Item {
       keyClick("?")
       verify(content.keysOpen)
       keyClick("s")
-      verify(!content.keysOpen)
-      compare(content.view, "library")
+      verify(!content.keysOpen && !content.settingsOpen)
       keyClick(Qt.Key_F1)
       verify(content.keysOpen)
       keyClick(Qt.Key_Space)
@@ -243,7 +287,6 @@ Item {
       var before = Quickshell.execLog.length
       keyClick("s")
       goTo("open")
-      compare(settings.rows[settings.cursor].label, "Open book folder")
       keyClick(Qt.Key_Return)
       compare(Quickshell.execLog.length, before + 1)
       var asked = Quickshell.execLog[before]
@@ -254,10 +297,10 @@ Item {
 
       widget.open()
       tryVerify(function() { return widget.opened }, 3000)
-      compare(content.view, "library")
+      // It opens on the library, not on the settings it was left from.
+      verify(!content.settingsOpen)
       keyClick("s")
-      goTo("site", 0)
-      compare(settings.rows[settings.cursor].label, "Global Grey")
+      goTo("site0")
       keyClick(Qt.Key_Return)
       compare(Quickshell.execLog.length, before + 2)
       compare(Quickshell.execLog[before + 1], ["xdg-open", "https://www.globalgreyebooks.com/"])
@@ -266,33 +309,62 @@ Item {
       verify(!service.openSite("javascript:alert(1)"))
       compare(Quickshell.execLog.length, before + 2)
 
+      // The same by mouse, on another of them.
+      widget.open()
+      tryVerify(function() { return widget.opened }, 3000)
+      keyClick("s")
+      click("Standard Ebooks")
+      compare(Quickshell.execLog.length, before + 3)
+      compare(Quickshell.execLog[before + 2], ["xdg-open", "https://standardebooks.org/"])
+      tryVerify(function() { return !widget.opened }, 3000)
+
       // o from the library does the same as the row.
       widget.open()
       tryVerify(function() { return widget.opened }, 3000)
       keyClick("o")
-      compare(Quickshell.execLog.length, before + 3)
+      compare(Quickshell.execLog.length, before + 4)
       tryVerify(function() { return !widget.opened }, 3000)
     }
 
-    function test_7_the_gear_and_the_rows_by_mouse() {
+    function test_7_by_mouse_over_the_library() {
       widget.open()
       tryVerify(function() { return widget.opened }, 3000)
       compare(content.view, "library")
-      // The gear is at the right end of the header.
+      // The gear is at the right end of the header, and works both ways.
       mouseClick(content, content.width - 14, 16)
-      tryCompare(content, "view", "settings", 2000)
-      wait(100)
-      var first = root.find(settings, "CursorSurface", 0)
-      verify(first !== null)
-      compare(service.paged, false)
-      mouseMove(first, first.width / 2, first.height / 2)
-      mouseClick(first, 40, first.height / 2)
+      verify(content.settingsOpen)
+      mouseClick(content, content.width - 14, 16)
+      verify(!content.settingsOpen)
+      mouseClick(content, content.width - 14, 16)
+      verify(content.settingsOpen)
+      wait(200)
+
+      click("Pages")
       compare(service.paged, true)
-      mouseClick(first, 40, first.height / 2)
+      compare(settings.at, "paged")
+      click("Scrolling")
       compare(service.paged, false)
-      // The arrow at the left end goes back.
-      mouseClick(content, 14, 16)
-      tryCompare(content, "view", "library", 2000)
+      click("Day")
+      compare(service.look, "day")
+      compare(settings.at, "look")
+      click("Omarchy")
+      compare(service.look, "auto")
+      // Pressing the menu where there is nothing to press leaves it open.
+      mouseClick(settings, settings.width / 2, 3)
+      mouseClick(settings, settings.width / 2, 3, Qt.RightButton)
+      verify(content.settingsOpen)
+      // Moving the pointer brings the cursor along.
+      var line = word("Project Gutenberg")
+      mouseMove(line, 20, line.height / 2)
+      mouseMove(line, 24, line.height / 2)
+      compare(settings.at, "site2")
+
+      // A press beside it puts it away, and opens no book.
+      mouseClick(content, 60, 300)
+      verify(!content.settingsOpen)
+      wait(200)
+      verify(!service.opening && !service.hasBook)
+      compare(content.view, "library")
     }
 
     // After an update the widgets are new and the service, kept loaded, is
@@ -337,17 +409,136 @@ Item {
 
     function test_8_a_book_opening_leaves_the_settings() {
       keyClick("s")
-      compare(content.view, "settings")
+      verify(content.settingsOpen)
       service.openBook(service.books[0].path, service.books[0].title)
       tryVerify(function() { return service.hasBook }, 8000)
       compare(content.view, "reader")
+      verify(!content.settingsOpen)
       keyClick("s")
-      compare(content.view, "settings")
+      verify(content.settingsOpen)
       keyClick(Qt.Key_Backspace)
+      verify(!content.settingsOpen)
       compare(content.view, "reader")
+      keyClick("s")
       keyClick("b")
       compare(content.view, "library")
+      verify(!content.settingsOpen)
       keyClick("b")
+      compare(content.view, "reader")
+    }
+
+    // Over a book the menu hangs beside the text, and what it does is seen
+    // there at once.
+    function test_8b_over_a_book_the_page_is_set_while_it_is_read() {
+      compare(content.view, "reader")
+      var page = root.find(content, "ReaderView")
+      verify(page !== null)
+      var size = content.fontPx
+      // The Aa beside the contents, by mouse.
+      mouseClick(content, content.width - 46, 16)
+      verify(content.settingsOpen)
+      compare(content.view, "reader")
+      verify(page.visible)
+      compare(settings.stops, ["size", "paged", "look", "keys"])
+      compare(word("Book folder"), null)
+      compare(word("Global Grey"), null)
+      wait(200)
+
+      var letters = root.showing(settings, function(item) { return item.step === 1 })
+      mouseClick(letters, letters.width / 2, letters.height / 2)
+      mouseClick(letters, letters.width / 2, letters.height / 2)
+      compare(content.fontPx, size + 2)
+      compare(page.fontPx, size + 2)
+      shot("34-settings-over-a-book")
+      click("Reset")
+      compare(page.fontPx, size)
+      compare(service.fontPx, 0)
+
+      // The bar is dragged from one end to the other.
+      var bar = root.showing(settings, function(item) { return item.preventStealing === true })
+      mousePress(bar, 2, bar.height / 2)
+      compare(page.fontPx, 8)
+      compare(root.showing(settings, function(item) { return item.step === -1 }).live, false)
+      mouseMove(bar, bar.width / 2, bar.height / 2)
+      compare(page.fontPx, 24)
+      mouseMove(bar, bar.width + 60, bar.height / 2)
+      compare(page.fontPx, 40)
+      compare(letters.live, false)
+      mouseRelease(bar, bar.width + 60, bar.height / 2)
+      mouseClick(letters, letters.width / 2, letters.height / 2)
+      compare(page.fontPx, 40)
+      keyClick("0")
+      compare(page.fontPx, size)
+
+      // Neither the wheel nor an arrow turns the page meanwhile.
+      service.setSetting("paged", true)
+      wait(300)
+      var place = [service.posBlock, service.posFraction]
+      mouseWheel(settings, settings.width / 2, 40, 0, -120)
+      mouseWheel(content, 100, 500, 0, -120)
+      keyClick(Qt.Key_Down)
+      keyClick(Qt.Key_PageDown)
+      wait(300)
+      compare([service.posBlock, service.posFraction], place)
+      compare(settings.at, "keys")
+      service.setSetting("paged", false)
+
+      // The buttons beside it work from the key sheet too, and put it away.
+      keyClick("?")
+      verify(content.keysOpen && !content.settingsOpen)
+      mouseClick(content, content.width - 46, 16)
+      verify(!content.keysOpen && content.settingsOpen)
+      keyClick("?")
+      mouseClick(content, content.width - 14, 16)
+      verify(!content.keysOpen)
+      compare(content.view, "contents")
+      keyClick(Qt.Key_Escape)
+      compare(content.view, "reader")
+      keyClick("s")
+
+      // The contents take its place; so does a press on the text.
+      mouseClick(content, content.width - 14, 16)
+      compare(content.view, "contents")
+      verify(!content.settingsOpen)
+      // From the contents too the page is there to be set.
+      keyClick("s")
+      verify(content.settingsOpen)
+      compare(settings.stops.length, 4)
+      keyClick(Qt.Key_Escape)
+      compare(content.view, "contents")
+      keyClick(Qt.Key_Escape)
+      compare(content.view, "reader")
+      keyClick("s")
+      mouseClick(content, 100, 500)
+      verify(!content.settingsOpen)
+      verify(!page.hasSelection)
+    }
+
+    // On a short screen the menu is as tall as there is room for, and goes
+    // along with the cursor.
+    function test_8c_a_short_screen_is_scrolled() {
+      service.showLibrary()
+      keyClick("s")
+      var whole = settings.height
+      settings.room = 200
+      compare(settings.height, 200)
+      function inSight(text) {
+        var item = word(text)
+        var y = item.mapToItem(settings, 0, 0).y
+        return y >= 0 && y + item.height <= settings.height
+      }
+      verify(inSight("Text size"))
+      verify(!inSight("Keyboard shortcuts"))
+      keyClick(Qt.Key_End)
+      verify(inSight("Keyboard shortcuts"))
+      goTo("look")
+      verify(inSight("Colours") && inSight("Night"))
+      keyClick(Qt.Key_Home)
+      verify(inSight("Text size"))
+      settings.room = Qt.binding(function() { return settings.parent.height - settings.y })
+      compare(settings.height, whole)
+      keyClick("s")
+      service.showReader()
       compare(content.view, "reader")
     }
 
@@ -362,15 +553,15 @@ Item {
       }
       content = root.find(host.popouts[0], "PanelContent")
       verify(content !== null)
-      if (content.view !== "settings") keyClick("s")
-      compare(content.view, "settings")
-      settings = root.find(host.popouts[0], "SettingsView")
-      verify(settings !== null)
+      service.showLibrary()
+      keyClick("s")
+      verify(content.settingsOpen)
+      findMenu()
       goTo("folder")
-      compare(settings.rows[settings.cursor].label, "Book folder")
-      verify(settings.rows[settings.cursor].note !== "")
+      verify(settings.folderShown !== "")
+      verify(word(settings.folderShown) !== null)
       keyClick(Qt.Key_Return)
-      tryVerify(function() { return settings.editingFolder && settings.folderField && settings.folderField.activeFocus }, 2000)
+      tryVerify(function() { return settings.editingFolder && settings.folderField.activeFocus }, 2000)
 
       settings.folderField.text = "not a path"
       settings.commitFolder()
@@ -384,16 +575,26 @@ Item {
       compare(service.folder, "~/Library")
       compare(host.settings.folder, "~/Library")
       compare(host.settings.fontSize, 15)
-      compare(settings.rows[rowOf("folder")].note, "~/Library")
+      verify(word("~/Library") !== null)
 
-      goTo("folder")
-      keyClick(Qt.Key_Return)
-      tryVerify(function() { return settings.folderField && settings.folderField.activeFocus }, 2000)
+      // A click makes the line a field too. Escape drops what was typed, and
+      // only that; so does pressing something else.
+      click("~/Library")
+      tryVerify(function() { return settings.folderField.activeFocus }, 2000)
       compare(settings.folderField.text, "~/Library")
       settings.folderField.text = "/tmp/reader-books"
       keyClick(Qt.Key_Escape)
       tryVerify(function() { return !settings.editingFolder }, 2000)
+      verify(content.settingsOpen)
       compare(service.folder, "~/Library")
+      click("~/Library")
+      settings.folderField.text = "/tmp/reader-books"
+      click("Scrolling")
+      verify(!settings.editingFolder)
+      compare(service.folder, "~/Library")
+      // The keys are the panel's again.
+      keyClick(Qt.Key_Home)
+      compare(settings.at, "size")
 
       goTo("folder")
       keyClick(Qt.Key_Return)

@@ -34,6 +34,8 @@ Item {
   readonly property bool paged: service ? service.paged === true : false
   readonly property var starts: service && service.pageStarts ? service.pageStarts : ({})
   readonly property bool busy: service ? service.opening : false
+  // Whether the book has been a while in opening.
+  property bool slow: false
   readonly property string problem: service ? service.openError : ""
   readonly property int lineStep: Math.round(fontPx * 1.6)
 
@@ -615,6 +617,18 @@ Item {
     }
   }
 
+  onBusyChanged: {
+    slow = false
+    if (busy) patience.restart()
+    else patience.stop()
+  }
+
+  Timer {
+    id: patience
+    interval: 6000
+    onTriggered: view.slow = view.busy
+  }
+
   Column {
     visible: view.busy || view.problem !== ""
     anchors.centerIn: parent
@@ -633,15 +647,30 @@ Item {
       text: view.problem !== "" ? view.problem : "Opening…"
     }
 
+    // Shown when a book is not there at once. A scan is all pictures, which
+    // are made the first time it is opened and kept.
     Text {
       width: parent.width
-      visible: view.problem !== ""
+      visible: view.slow && view.problem === ""
+      textFormat: Text.PlainText
+      horizontalAlignment: Text.AlignHCenter
+      wrapMode: Text.Wrap
+      color: view.dim
+      font.family: view.fontFamily
+      font.pixelSize: Style.font.bodySmall
+      lineHeight: 1.4
+      text: "A long book of scanned pages can take a few minutes the first time. It carries on if you close this, and is quick to open after that."
+    }
+
+    Text {
+      width: parent.width
+      visible: view.problem !== "" || view.slow
       textFormat: Text.PlainText
       horizontalAlignment: Text.AlignHCenter
       color: view.dim
       font.family: view.fontFamily
       font.pixelSize: Style.font.bodySmall
-      text: "b  library"
+      text: view.service && view.service.originalPath ? "o  your PDF viewer      b  library" : "b  library"
     }
   }
 }

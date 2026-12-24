@@ -44,6 +44,23 @@ The bar widget, service and popout follow the patterns of the Omarchy shell
 and its first-party panels (MIT), and of the `canon` plugin by Ramen Packet
 (MIT), which was the design reference. No code from either is included.
 
+## Library for Omarchy
+
+The settings menu, `SettingsMenu.qml`, is modelled on the type menu of
+Library for Omarchy (github.com/sybil-solutions/omarchy-library). Its two
+letter buttons, its size bar and its pills are adapted from that plugin's
+`TypeMenu.qml` and `Pill.qml`, under the same MIT licence as given above:
+
+> Copyright (c) 2026 0xSero
+
+## Poppler
+
+PDF files are read by running the command-line tools of Poppler
+(poppler.freedesktop.org, GPL-2 or later) that are installed on the system:
+`pdfinfo`, `pdftohtml` and `pdftoppm`. They are separate programs; nothing of
+Poppler is included in Reader or linked with it. Working out paragraphs,
+headings and pictures from what they report was written for Reader.
+
 ## Preview
 
 The books in `preview.png` are public-domain editions produced by Standard

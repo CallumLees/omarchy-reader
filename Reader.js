@@ -7,6 +7,9 @@
 var STATE_VERSION = 1
 // How the reader looks: the shell's own colours, or paper by day and by night.
 var LOOKS = ["auto", "day", "night"]
+// The sizes the text can be given, in pixels.
+var SMALLEST_FONT = 8
+var LARGEST_FONT = 40
 var SNIPPET_LENGTH = 48
 // How many blocks either side of where a place should be are searched for
 // its words.
@@ -97,6 +100,11 @@ function cleanSettings(raw) {
     paged: src.paged === true,
     look: LOOKS.indexOf(src.look) >= 0 ? src.look : "auto"
   }
+}
+
+// What a look is called: "auto" wears the colours of the Omarchy theme.
+function lookName(look) {
+  return look === "day" ? "Day" : (look === "night" ? "Night" : "Omarchy")
 }
 
 // The value after `current` in `list`, going round; the first when `current`
@@ -740,13 +748,14 @@ function keySheet() {
       ["g G", "Start, end of the book"],
       ["⌫", "Back from a jump"],
       ["t", "Contents"],
+      ["o", "A PDF in your PDF viewer"],
       ["+ − 0", "Text size (0: the shell's)"]
     ] },
     { title: "Anywhere", keys: [
       ["b", "Library; back to the book"],
       ["s", "Settings"],
       ["p", "Pages or scrolling"],
-      ["d", "Day, night, shell colours"],
+      ["d", "Day, night, Omarchy colours"],
       ["?", "These keys"],
       ["Esc", "Step back; then close"],
       ["Tab", "The next panel on the bar"]

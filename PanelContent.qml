@@ -5,8 +5,9 @@ import qs.Ui
 import "Reader.js" as Reader
 
 // What the popout shows: a header, a search field where one applies, and
-// one of four views. Built once per bar widget on first open; all state
-// that matters lives in the service.
+// one of three views, with the settings hanging over it while they are open.
+// Built once per bar widget on first open; all state that matters lives in
+// the service.
 //
 // Keys, the same letters throughout (see Reader.keySheet for all of them):
 //   b library / book    s settings    p pages / scrolling    d day / night
@@ -29,23 +30,25 @@ Item {
   readonly property string fontFamily: host ? host.fontFamily : Style.font.family
   readonly property int fontPx: service && service.fontPx > 0 ? service.fontPx : Style.font.subtitle
 
-  // The contents and the settings are detours, so they are local to this
-  // panel; library versus reader is the service's call.
+  // The contents are a detour, so they are local to this panel; library
+  // versus reader is the service's call.
   property bool contentsOpen: false
+  // The settings are no view of their own: they hang over whichever it is.
   property bool settingsOpen: false
   property bool keysOpen: false
   // A word in passing ("Copied", "Pages"), shown for a moment where the
   // header's second line is.
   property string noticed: ""
-  readonly property string view: settingsOpen ? "settings"
-    : (!service || service.view === "library" ? "library" : (contentsOpen ? "contents" : "reader"))
+  readonly property string view: !service || service.view === "library" ? "library"
+    : (contentsOpen ? "contents" : "reader")
+  readonly property bool inBook: view !== "library" && service.hasBook
   readonly property bool editing: search.activeFocus || settings.editingFolder
 
   // ---- called by the bar widget
 
   function shown() {
     contentsOpen = false
-    settingsOpen = false
+    closeSettings()
     keysOpen = false
     search.text = ""
     library.reset()
@@ -61,8 +64,8 @@ Item {
   // nothing to leave, and the popout itself should close.
   function back() {
     if (keysOpen) keysOpen = false
-    else if (view === "reader" && reader.hasSelection) reader.clearSelection()
     else if (settingsOpen) closeSettings()
+    else if (view === "reader" && reader.hasSelection) reader.clearSelection()
     else if (contentsOpen) closeContents()
     else return false
     return true
@@ -73,7 +76,10 @@ Item {
       keysOpen = false
       return
     }
-    if (view === "reader") {
+    if (settingsOpen) {
+      if (dy !== 0) settings.moveCursor(dy)
+      if (dx !== 0) settings.adjust(dx)
+    } else if (view === "reader") {
       // Left and right are pages whichever way the book is laid out; up and
       // down are lines when it scrolls and pages when it does not.
       if (dx !== 0) reader.page(dx)
@@ -83,70 +89,62 @@ Item {
       }
     } else if (view === "library") {
       library.moveCursor(dx, dy)
-    } else if (view === "contents") {
+    } else {
       if (dy !== 0) contents.moveCursor(dy)
       if (dx > 0) contents.unfold()
       if (dx < 0) contents.fold()
-    } else {
-      if (dy !== 0) settings.moveCursor(dy)
-      if (dx !== 0) settings.adjust(dx)
     }
   }
 
   function activate() {
     if (keysOpen) keysOpen = false
+    else if (settingsOpen) settings.activate()
     else if (view === "library") library.openSelected()
     else if (view === "contents") contents.jump()
-    else if (view === "settings") settings.activate()
   }
 
   function typed(text) {
     if (!service) return
     if (text === "?") {
-      keysOpen = !keysOpen
+      if (keysOpen) keysOpen = false
+      else openKeys()
       return
     }
     if (keysOpen) {
       keysOpen = false
       return
     }
-    // g and G differ; every other letter works in capitals too.
+    // g and G differ; every other letter works in capitals too. The settings
+    // take none of them for themselves, so a letter does what it always does.
     var key = text === "G" ? "G" : text.toLowerCase()
 
     if (key === "s") {
-      if (settingsOpen) closeSettings()
-      else openSettings()
+      toggleSettings()
     } else if (key === "d") {
       service.cycleLook()
-      service.note(service.look === "day" ? "Day" : (service.look === "night" ? "Night" : "The shell's colours"))
+      service.note(Reader.lookName(service.look))
     } else if (key === "p") {
       service.togglePaged()
       service.note(service.paged ? "Pages" : "Scrolling")
     } else if (key === "b") {
-      settingsOpen = false
       if (service.view === "library") service.showReader()
       else service.showLibrary()
+    } else if ((settingsOpen || view === "reader") && "+=-0".indexOf(key) >= 0) {
+      service.setFontPx(key === "0" ? 0 : fontPx + (key === "-" ? -1 : 1))
     } else if (view === "reader") {
       if (key === "t" || key === "c") openContents()
       else if (key === "[") service.chapterStep(-1)
       else if (key === "]") service.chapterStep(1)
       else if (key === "g") service.jumpTo(0)
       else if (key === "G") service.jumpToEnd()
-      else if (key === "+" || key === "=") service.setFontPx(fontPx + 1)
-      else if (key === "-") service.setFontPx(fontPx - 1)
-      else if (key === "0") service.setFontPx(0)
+      else if (key === "o") openOriginal()
     } else if (view === "library") {
-      if (key === "/") search.forceActiveFocus()
+      if (key === "/") openSearch()
       else if (key === "r") service.scan()
       else if (key === "o") openFolder()
-    } else if (view === "contents") {
-      if (key === "/") search.forceActiveFocus()
-      else if (key === "t" || key === "c") closeContents()
     } else {
-      if (key === "+" || key === "=") service.setFontPx(fontPx + 1)
-      else if (key === "-") service.setFontPx(fontPx - 1)
-      else if (key === "0") service.setFontPx(0)
-      else if (key === "o") openFolder()
+      if (key === "/") openSearch()
+      else if (key === "t" || key === "c") closeContents()
     }
   }
 
@@ -160,7 +158,17 @@ Item {
       return key === Qt.Key_Space || key === Qt.Key_Backspace
     }
     if (key === Qt.Key_F1) {
-      keysOpen = true
+      openKeys()
+      return true
+    }
+    if (settingsOpen) {
+      if (key === Qt.Key_Space) settings.activate()
+      else if (key === Qt.Key_PageDown) settings.moveCursor(6)
+      else if (key === Qt.Key_PageUp) settings.moveCursor(-6)
+      else if (key === Qt.Key_Home) settings.moveToEdge(false)
+      else if (key === Qt.Key_End) settings.moveToEdge(true)
+      else if (key === Qt.Key_Backspace) closeSettings()
+      else return false
       return true
     }
     if (view === "reader") {
@@ -183,22 +191,12 @@ Item {
       else return false
       return true
     }
-    if (view === "contents") {
-      if (key === Qt.Key_Space) contents.jump()
-      else if (key === Qt.Key_PageDown) contents.moveCursor(10)
-      else if (key === Qt.Key_PageUp) contents.moveCursor(-10)
-      else if (key === Qt.Key_Home) contents.moveTo(0)
-      else if (key === Qt.Key_End) contents.moveTo(contents.count - 1)
-      else if (key === Qt.Key_Backspace) closeContents()
-      else return false
-      return true
-    }
-    if (key === Qt.Key_Space) settings.activate()
-    else if (key === Qt.Key_PageDown) settings.moveCursor(6)
-    else if (key === Qt.Key_PageUp) settings.moveCursor(-6)
-    else if (key === Qt.Key_Home) settings.moveToEdge(false)
-    else if (key === Qt.Key_End) settings.moveToEdge(true)
-    else if (key === Qt.Key_Backspace) closeSettings()
+    if (key === Qt.Key_Space) contents.jump()
+    else if (key === Qt.Key_PageDown) contents.moveCursor(10)
+    else if (key === Qt.Key_PageUp) contents.moveCursor(-10)
+    else if (key === Qt.Key_Home) contents.moveTo(0)
+    else if (key === Qt.Key_End) contents.moveTo(contents.count - 1)
+    else if (key === Qt.Key_Backspace) closeContents()
     else return false
     return true
   }
@@ -207,6 +205,7 @@ Item {
 
   function openContents() {
     if (!service || !service.hasBook) return
+    keysOpen = false
     search.text = ""
     contents.reset()
     contentsOpen = true
@@ -217,8 +216,13 @@ Item {
     leaveSearch()
   }
 
-  function openSettings() {
+  function toggleSettings() {
+    if (settingsOpen) {
+      closeSettings()
+      return
+    }
     if (!service) return
+    keysOpen = false
     if (search.activeFocus) leaveSearch()
     settings.reset()
     settingsOpen = true
@@ -229,8 +233,22 @@ Item {
     settingsOpen = false
   }
 
+  function openKeys() {
+    closeSettings()
+    keysOpen = true
+  }
+
+  function openSearch() {
+    closeSettings()
+    search.forceActiveFocus()
+  }
+
   function openFolder() {
     if (service && service.openLibraryFolder() && host) host.close()
+  }
+
+  function openOriginal() {
+    if (service && service.openOriginal() && host) host.close()
   }
 
   function leaveSearch() {
@@ -238,7 +256,7 @@ Item {
   }
 
   onViewChanged: {
-    if (view !== "settings") settings.cancelFolder()
+    closeSettings()
     search.text = ""
     if (search.activeFocus) leaveSearch()
     if (view === "library") {
@@ -254,7 +272,7 @@ Item {
     target: root.service
     function onBookKeyChanged() {
       root.contentsOpen = false
-      root.settingsOpen = false
+      root.closeSettings()
     }
     function onNoticeRevisionChanged() {
       root.noticed = root.service.notice
@@ -280,44 +298,46 @@ Item {
 
   // ---- header
 
+  component HeaderButton: Button {
+    anchors.verticalCenter: parent.verticalCenter
+    width: Style.space(28)
+    implicitHeight: Style.space(28)
+    horizontalPadding: 0
+    verticalPadding: 0
+    foreground: root.dim
+    accent: root.accent
+    fontFamily: root.fontFamily
+  }
+
   Item {
     id: header
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.top: parent.top
     height: Style.space(34)
+    // Above the settings' catcher: with them open its buttons still work.
+    z: 1
 
-    Button {
-      id: leftButton
+    HeaderButton {
       anchors.left: parent.left
-      anchors.verticalCenter: parent.verticalCenter
-      width: Style.space(28)
-      implicitHeight: Style.space(28)
-      horizontalPadding: 0
-      verticalPadding: 0
       visible: root.keysOpen || root.view !== "library"
         || (root.service && (root.service.opening || root.service.currentTitle !== ""))
       // An open book from the library; the shelves from a book; an arrow
-      // back from the settings.
-      iconText: String.fromCodePoint(root.keysOpen || root.view === "settings" ? 0xF004D
-        : (root.view === "library" ? 0xF00BE : 0xF125F))
-      foreground: root.dim
-      accent: root.accent
-      fontFamily: root.fontFamily
-      tooltipText: root.keysOpen || root.view === "settings" ? "Back"
-        : (root.view === "library" ? "Back to the book" : "Library")
+      // back from the keys.
+      iconText: String.fromCodePoint(root.keysOpen ? 0xF004D : (root.view === "library" ? 0xF00BE : 0xF125F))
+      tooltipText: root.keysOpen ? "Back" : (root.view === "library" ? "Back to the book" : "Library")
       onClicked: {
         if (!root.service) return
         if (root.keysOpen) root.keysOpen = false
-        else if (root.view === "settings") root.closeSettings()
         else if (root.view === "library") root.service.showReader()
         else root.service.showLibrary()
       }
     }
 
     Column {
+      id: titles
       anchors.centerIn: parent
-      width: parent.width - Style.space(100)
+      width: parent.width - Style.space(152)
       spacing: Style.space(2)
 
       Text {
@@ -325,7 +345,6 @@ Item {
         textFormat: Text.PlainText
         text: {
           if (root.keysOpen) return "Keys"
-          if (root.view === "settings") return "Settings"
           if (root.view === "library") return "Library"
           if (root.view === "contents") return "Contents"
           if (!root.service) return ""
@@ -346,7 +365,7 @@ Item {
         text: {
           if (!root.service) return ""
           if (root.noticed !== "") return root.noticed
-          if (root.keysOpen || root.view === "settings") return "Reader"
+          if (root.keysOpen) return "Reader"
           if (root.view === "library") {
             if (root.service.books.length === 0) return root.service.scanning ? "Looking for books" : ""
             return root.service.books.length === 1 ? "1 book" : root.service.books.length + " books"
@@ -366,36 +385,34 @@ Item {
     // The title doubles as the way into the contents.
     MouseArea {
       anchors.centerIn: parent
-      width: parent.width - Style.space(100)
+      width: titles.width
       height: parent.height
-      enabled: !root.keysOpen && (root.view === "reader" || root.view === "contents")
-        && root.service && root.service.hasBook
+      enabled: !root.keysOpen && root.inBook
       cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
       onClicked: root.contentsOpen ? root.closeContents() : root.openContents()
     }
 
-    // The contents from a book; the settings from the library.
-    Button {
-      id: rightButton
+    // The settings: how the page is set, over a book; everything there is to
+    // set, over the library.
+    HeaderButton {
+      anchors.right: root.inBook ? contentsButton.left : parent.right
+      anchors.rightMargin: root.inBook ? Style.space(4) : 0
+      visible: root.inBook || root.view === "library"
+      text: root.inBook ? "Aa" : ""
+      iconText: root.inBook ? "" : String.fromCodePoint(0xF0493)
+      foreground: root.settingsOpen ? root.accent : root.dim
+      tooltipText: root.settingsOpen ? "" : "Settings"
+      onClicked: root.toggleSettings()
+    }
+
+    HeaderButton {
+      id: contentsButton
       anchors.right: parent.right
-      anchors.verticalCenter: parent.verticalCenter
-      width: Style.space(28)
-      implicitHeight: Style.space(28)
-      horizontalPadding: 0
-      verticalPadding: 0
-      readonly property bool forSettings: root.view === "library" || root.view === "settings"
-      visible: forSettings || (root.service && root.service.hasBook)
-      iconText: String.fromCodePoint(forSettings ? 0xF0493 : 0xF0279)
-      foreground: root.view === "contents" || root.view === "settings" ? root.accent : root.dim
-      accent: root.accent
-      fontFamily: root.fontFamily
-      tooltipText: forSettings ? "Settings" : "Contents"
-      onClicked: {
-        if (root.view === "settings") root.closeSettings()
-        else if (root.view === "library") root.openSettings()
-        else if (root.contentsOpen) root.closeContents()
-        else root.openContents()
-      }
+      visible: root.inBook
+      iconText: String.fromCodePoint(0xF0279)
+      foreground: root.contentsOpen ? root.accent : root.dim
+      tooltipText: "Contents"
+      onClicked: root.contentsOpen ? root.closeContents() : root.openContents()
     }
   }
 
@@ -407,7 +424,7 @@ Item {
     anchors.right: parent.right
     anchors.top: header.bottom
     anchors.topMargin: Style.space(8)
-    visible: root.view === "library" || root.view === "contents"
+    visible: !root.keysOpen && (root.view === "library" || root.view === "contents")
     height: visible ? implicitHeight : 0
     placeholderText: root.view === "contents" ? "/  filter" : "/  search"
     foreground: root.fg
@@ -490,22 +507,6 @@ Item {
       onJumped: root.closeContents()
     }
 
-    SettingsView {
-      id: settings
-      anchors.fill: parent
-      visible: root.view === "settings" && !root.keysOpen
-      service: root.service
-      fontPx: root.fontPx
-      fg: root.fg
-      dim: root.dim
-      accent: root.accent
-      fontFamily: root.fontFamily
-      barSettings: root.host ? root.host.settings : null
-      onHandedOff: if (root.host) root.host.close()
-      onKeysRequested: root.keysOpen = true
-      onEditFinished: root.leaveSearch()
-    }
-
     KeySheet {
       anchors.fill: parent
       visible: root.keysOpen
@@ -532,6 +533,55 @@ Item {
       width: parent.width * (root.service ? root.service.progress : 0)
       height: parent.height
       color: root.accent
+    }
+  }
+
+  // ---- the settings, over all of it but the header
+
+  // A press anywhere else puts them away, and does nothing more.
+  MouseArea {
+    anchors.fill: parent
+    anchors.margins: -root.bleed
+    visible: root.settingsOpen
+    hoverEnabled: true
+    acceptedButtons: Qt.AllButtons
+    onPressed: root.closeSettings()
+    onWheel: function(wheel) { wheel.accepted = true }
+  }
+
+  SettingsMenu {
+    id: settings
+    anchors.right: parent.right
+    anchors.top: header.bottom
+    anchors.topMargin: Style.space(6)
+    width: Math.min(implicitWidth, parent.width)
+    room: parent.height - y
+    enabled: root.settingsOpen
+    visible: opacity > 0
+    opacity: root.settingsOpen ? 1 : 0
+    scale: root.settingsOpen ? 1 : 0.97
+    transformOrigin: Item.TopRight
+
+    service: root.service
+    barSettings: root.host ? root.host.settings : null
+    overLibrary: root.view === "library"
+    fontPx: root.fontPx
+    standardPx: root.service && root.service.configuredFontPx > 0 ? root.service.configuredFontPx : Style.font.subtitle
+    paper: root.papered ? root.paper : Commons.Color.popups.background
+    fg: root.fg
+    dim: root.dim
+    accent: root.accent
+    fontFamily: root.fontFamily
+
+    onHandedOff: if (root.host) root.host.close()
+    onKeysRequested: root.openKeys()
+    onEditFinished: root.leaveSearch()
+
+    Behavior on opacity {
+      NumberAnimation { duration: Style.duration(root.settingsOpen ? 140 : 90); easing.type: Easing.OutCubic }
+    }
+    Behavior on scale {
+      NumberAnimation { duration: Style.duration(140); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
     }
   }
 }

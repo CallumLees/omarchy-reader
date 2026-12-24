@@ -135,9 +135,9 @@ class ErrorsTest(CliCase):
         self.assertEqual(self.failure("info", os.path.join(self.books, "gone.epub"))[0], "missing")
 
     def test_unsupported(self):
-        code, message = self.failure("open", "--cache", self.cache, self.write("manual.pdf", b"%PDF-1.4"))
+        code, message = self.failure("open", "--cache", self.cache, self.write("scan.djvu", b"AT&TFORM\x00\x00\x00\x10DJVU"))
         self.assertEqual(code, "unsupported")
-        self.assertIn("PDF", message)
+        self.assertIn("DjVu", message)
         self.assertEqual(self.failure("open", "--cache", self.cache, self.write("notes.docx", b"words"))[0], "unsupported")
 
     def test_drm(self):

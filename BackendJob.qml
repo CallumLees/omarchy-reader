@@ -48,6 +48,11 @@ Process {
     _deadline.restart()
   }
 
+  // Stops what is running for the sake of the request held behind it.
+  function giveWay() {
+    if (busy && queued) _abandon()
+  }
+
   function _settle() {
     if (!busy || !_gotExit || !_gotOutput) return
     _launch.stop()

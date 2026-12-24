@@ -3,6 +3,7 @@ import QtQuick.Window
 import Quickshell
 import Quickshell.Io
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 // Harness self-test: the real Omarchy kit renders with the active theme,
@@ -12,7 +13,7 @@ Window {
   width: 420
   height: 220
   visible: true
-  color: Color.background
+  color: Commons.Color.background
 
   property string procOut: ""
   property string fileOut: ""
@@ -44,8 +45,8 @@ Window {
     id: card
     anchors.fill: parent
     anchors.margins: 16
-    color: Color.popups.background
-    borderSpec: Border.surfaceSpec("popups", "border", Color.popups.border, 2)
+    color: Commons.Color.popups.background
+    borderSpec: Border.surfaceSpec("popups", "border", Commons.Color.popups.border, 2)
 
     Column {
       anchors.fill: parent
@@ -54,14 +55,14 @@ Window {
 
       Text {
         text: "Reader harness · " + Style.font.resolvedFamily + " " + Style.font.body + "px"
-        color: Color.foreground
+        color: Commons.Color.foreground
         font.family: Style.font.family
         font.pixelSize: Style.font.subtitle
         font.bold: true
       }
       Text {
-        text: "accent " + Color.accent + " · muted " + Color.muted + " · radius " + Style.cornerRadius
-        color: Color.muted
+        text: "accent " + Commons.Color.accent + " · muted " + Commons.Color.muted + " · radius " + Style.cornerRadius
+        color: Commons.Color.muted
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
       }
@@ -78,7 +79,7 @@ Window {
       }
       Text {
         text: win.procOut + "\n" + win.fileOut
-        color: Color.accent
+        color: Commons.Color.accent
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
       }

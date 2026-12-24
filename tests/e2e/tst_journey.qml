@@ -79,11 +79,11 @@ Item {
 
     function read() {
       widget.open()
-      tryVerify(function() { return service.scanned && service.books.length === 4 }, 20000)
+      tryVerify(function() { return service.scanned && service.books.length === 5 }, 20000)
       compare(service.libraryError, "")
       compare(service.view, "library")
       var titles = service.books.map(function(b) { return b.title }).join(" | ")
-      compare(titles, "Locked Away | The Long Walk | manual | Short Notes")
+      compare(titles, "Locked Away | The Long Walk | manual | A Printed Paper | Short Notes")
       var walk = service.books[1]
       compare(walk.author, "Ann Walker")
       verify(walk.cover !== "" && walk.coverW === 120 && walk.coverH === 180)
@@ -126,7 +126,20 @@ Item {
       keyClick(Qt.Key_Backspace)
       tryVerify(function() { return service.posBlock === here }, 3000)
 
-      // A protected book says so; a PDF goes to the system's viewer.
+      // A PDF opens like any other book, its pages' furniture left behind.
+      type("b")
+      tryVerify(function() { return service.view === "library" }, 3000)
+      type("/")
+      type("printed")
+      keyClick(Qt.Key_Return)
+      tryVerify(function() { return service.hasBook && service.bookTitle === "A Printed Paper" }, 20000)
+      compare(service.bookAuthor, "Ann Walker")
+      compare(service.toc.map(function(entry) { return entry.t }), ["Chapter 1", "Chapter 2", "Chapter 3"])
+      compare(service.blocks.filter(function(block) { return block.k === "img" }).length, 1)
+      compare(service.blocks.filter(function(block) { return block.t === "A Printed Paper" || block.t === "2" }).length, 0)
+      shot("e3-pdf")
+
+      // A protected book says so; a DjVu file goes to the system's viewer.
       type("b")
       tryVerify(function() { return service.view === "library" }, 3000)
       type("/")
@@ -219,7 +232,7 @@ Item {
       tryVerify(function() { return service.scanned && !service.opening && service.view === "library" }, 30000)
       compare(service.openError, "")
       compare(service.libraryError, "")
-      compare(service.books.length, 3)
+      compare(service.books.length, 4)
       verify(!service.hasBook)
       // The place itself is kept: the book may come back.
       verify(root.savedState().books[saved.current].b > 0)
@@ -238,7 +251,7 @@ Item {
       compare(raw, "{ \"books\": { \"cut off in the mid")
       compare(service.view, "library")
       widget.open()
-      tryVerify(function() { return service.scanned && service.books.length === 3 }, 30000)
+      tryVerify(function() { return service.scanned && service.books.length === 4 }, 30000)
       compare(service.libraryError, "")
     }
   }

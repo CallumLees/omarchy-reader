@@ -24,7 +24,7 @@ Item {
   // What the widgets expect of this object. A service outlives a plugin
   // update (it is kept loaded), so a widget from a newer Reader may find one
   // from an older; it checks this before relying on anything.
-  readonly property int apiVersion: 6
+  readonly property int apiVersion: 7
 
   // Where the backend lives. Tests point this at a stand-in.
   property var backendCommand: ["python3", "-B", pluginDir + "/bin/reader"]
@@ -36,6 +36,9 @@ Item {
   // minutes. Should even this run out, the backend has recorded how far it
   // got and the next scan carries on from there.
   property int scanTimeoutMs: 600000
+  // A long PDF is drawn page by page: eight hundred scanned pages take some
+  // minutes, and more on a slow or a busy machine.
+  property int openTimeoutMs: 1200000
 
   // ---- settings pushed by the bar widget (its shell.json entry)
   property string folder: ""
@@ -68,6 +71,8 @@ Item {
   property int bookRevision: 0
   property bool opening: false
   property string openingTitle: ""
+  // The file last asked for, whether or not it could be opened.
+  property string askedPath: ""
   property string openError: ""
   property string wantedKey: ""
   // The book being picked up where it was left, and the same book once its
@@ -91,7 +96,7 @@ Item {
   property bool activatePending: false
 
   readonly property int fontPx: store.fontPx > 0 ? store.fontPx : configuredFontPx
-  // ---- how the reader behaves and looks (the settings view)
+  // ---- how the reader behaves and looks (the settings)
   readonly property bool paged: store.paged === true
   readonly property string look: store.look || "auto"
   // A word for the open panel to show for a moment ("Copied").
@@ -184,7 +189,7 @@ Item {
 
   function setFontPx(px) {
     var next = Reader.parseState(Reader.serializeState(store))
-    next.fontPx = px > 0 ? Math.max(8, Math.min(40, Math.round(px))) : 0
+    next.fontPx = px > 0 ? Math.max(Reader.SMALLEST_FONT, Math.min(Reader.LARGEST_FONT, Math.round(px))) : 0
     store = next
     persist()
   }
@@ -315,14 +320,32 @@ Item {
     wantedKey = ""
     resumeKey = ""
     strayKey = ""
+    var other = askedPath !== path
     opening = true
     openError = ""
     openingTitle = title || ""
+    askedPath = path
     openJob.run(backendCommand.concat(["open", "--", path]))
+    // Nobody waits for the last book any more, and it may take minutes.
+    if (other) openJob.giveWay()
   }
 
   function openExternal(path) {
     if (path) Quickshell.execDetached(openCommand.concat([path]))
+  }
+
+  // A PDF can also be looked at as it was laid out, in the system's viewer:
+  // the one being read, being opened, or the one that could not be.
+  readonly property string originalPath: {
+    var path = hasBook ? bookPath : (opening || openError !== "" ? askedPath : "")
+    return /\.pdf$/i.test(path) ? path : ""
+  }
+
+  function openOriginal() {
+    if (!originalPath) return false
+    commit()
+    openExternal(originalPath)
+    return true
   }
 
   function failOpen(message) {
@@ -650,7 +673,7 @@ Item {
 
   BackendJob {
     id: openJob
-    timeoutMs: 120000
+    timeoutMs: root.openTimeoutMs
     onFinished: function(ok, output) {
       if (queued) return
       var res = null

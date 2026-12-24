@@ -1,6 +1,6 @@
 # Reader
 
-A minimal ebook reader for the Omarchy bar. A library of your ebooks, a table of contents that just works, and it remembers where you were so you can pick up where you last left off.
+A minimal ebook and PDF reader for the Omarchy bar. A library of your books, a table of contents that just works, and it remembers where you were so you can pick up where you last left off.
 
 
 ![The library, a book and its contents](preview.png)
@@ -10,13 +10,14 @@ Plugin id: `clumzeez.reader`.
 ## Install
 
 ```sh
-omarchy plugin add https://github.com/ClumZeez/omarchy-reader.git --enable
+omarchy plugin add https://github.com/CallumLees/omarchy-reader.git --enable
 ```
 
 Move it with `omarchy bar move clumzeez.reader --after <widget-id>`.
 
 Reader needs nothing beyond what Omarchy already ships: the reader is plain
-QML and the book converter is Python's standard library.
+QML, the book converter is Python's standard library, and PDFs are read with
+the Poppler tools that come with Omarchy's document viewer.
 
 To open or close Reader from the keyboard, add a line to
 `~/.config/hypr/bindings.lua`, with a chord nothing else uses
@@ -32,8 +33,9 @@ same chord on the line before.
 
 Reader looks in `~/Books`, `~/Documents/Books`, `~/Documents/EPUB`,
 `~/Documents/Ebooks` and `~/Calibre Library`, including their subfolders.
-To use another folder, open Settings and edit Book folder. Leave it empty
-to go back to the folders above. The same choice from a terminal:
+To use another folder, open the settings from the library and edit Book
+folder. Leave it empty to go back to the folders above. The same choice from
+a terminal:
 
 ```sh
 omarchy bar set clumzeez.reader folder ~/path/to/books
@@ -52,6 +54,16 @@ To open a book that is not in the library:
 omarchy-shell reader open ~/Downloads/some-book.epub
 ```
 
+## Settings
+
+`s` opens the settings over whatever you are looking at, as do the `Aa` above
+a book and the gear above the library. They hold the size of the text,
+scrolling or pages, and the colours: your Omarchy theme's, or paper by day or
+by night. The page changes as you change them. Over the library they also
+hold the book folder and three places to find free books.
+
+`?` lists every key.
+
 ## Formats
 
 | Format | |
@@ -61,7 +73,8 @@ omarchy-shell reader open ~/Downloads/some-book.epub
 | FictionBook (`.fb2`, `.fb2.zip`, `.fbz`) | read in Reader |
 | Plain text and single web pages (`.txt`, `.html`) | read in Reader |
 | Comic archives (`.cbz`) | read in Reader, a page per picture |
-| PDF and DjVu | listed in the library, opened in your default viewer |
+| PDF (`.pdf`) | read in Reader; see below |
+| DjVu | listed in the library, opened in your default viewer |
 
 Books with DRM cannot be opened by any reader but the vendor's; Reader says
 so instead of showing garbage. Font obfuscation, which many publishers use,
@@ -71,6 +84,30 @@ Reader shows a book's words, pictures and structure in your shell's own
 typeface and colours. It keeps what carries meaning — emphasis, headings,
 verse, quotations, lists, tables, notes and their links — and drops the
 publisher's fonts, colours and page furniture.
+
+### PDFs
+
+A PDF is a set of printed pages, with no word in it of what is a paragraph
+or a heading. Reader works that out, so that a PDF reads like any other
+book: text at your size and in your colours, lines and hyphens rejoined,
+running heads and page numbers gone, chapters in the contents, links that
+work. Figures, formulas and tables are cut out of the page and shown as they
+were printed, after the text they followed: a table's columns seldom survive
+being set again in another type at another width. Lists, contents pages and
+programs stay text.
+
+Some PDFs have no text to set again, or none that can be trusted: scans,
+slides, pages in fonts that do not say what their letters are, and files
+whose author has asked that their text not be taken out. Their pages are
+shown as they were printed, as wide as the column, and still turn between
+two lines. A scan of an open book is shown a page at a time, and a page
+printed sideways is turned upright. The size of the text cannot be changed
+in those, nor in a table.
+
+It is a reconstruction, and now and then a page defeats it, mathematics
+within a line most of all. `o` opens the PDF you are reading in your PDF
+viewer. One with a password always opens there, since that is where you can
+type it.
 
 ## Where things are kept
 
@@ -104,6 +141,14 @@ using only the standard library, into a flat list of blocks (paragraph,
 heading, picture, …) that a `ListView` draws natively — no web engine. The
 conversion happens in a separate process, so a large or broken book can
 never stall the bar.
+
+For a PDF that program runs Poppler's: `pdftohtml` says where every run of
+letters stands, and `pdftoppm` draws the pages small, so that whatever is
+left once the letters are wiped off them can be found and cut out. A book of
+a few hundred pages takes some seconds the first time and none after that; a
+long scan in colour can take some minutes, and says so while you wait. Every
+rule is about how pages are set, never about one book: what is normal for a
+document is measured from its own pages.
 
 That process works within fixed bounds: two gigabytes of memory, a gigabyte
 of pictures a book, 48 MB of converted text. A file built to exhaust the

@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 // A fake screen with a top bar that hosts one plugin the way the Omarchy
@@ -38,7 +39,7 @@ Rectangle {
 
   width: 2048
   height: 1152
-  color: Qt.darker(Color.background, 1.35)
+  color: Qt.darker(Commons.Color.background, 1.35)
 
   function readManifest() {
     if (!pluginDir) return null
@@ -169,10 +170,10 @@ Rectangle {
     pluginId: host.moduleName
     moduleName: host.moduleName
     shell: shellApi
-    foreground: Color.bar.text
-    barForeground: Color.bar.text
-    background: Color.bar.background
-    urgent: Color.bar.active
+    foreground: Commons.Color.bar.text
+    barForeground: Commons.Color.bar.text
+    background: Commons.Color.bar.background
+    urgent: Commons.Color.bar.active
     fontFamily: Style.font.family
     position: "top"
     vertical: false
@@ -214,21 +215,20 @@ Rectangle {
       return out
     }
     _run: function(command) { Quickshell.execDetached(["bash", "-lc", command]) }
-    _setCenterHoverRevealSuppressed: function(value) { _centerHoverRevealSuppressed = value }
   }
 
   Rectangle {
     id: strip
     width: parent.width
     height: barApi.barSize
-    color: Color.bar.background
+    color: Commons.Color.bar.background
 
     Text {
       anchors.left: parent.left
       anchors.leftMargin: Style.space(12)
       anchors.verticalCenter: parent.verticalCenter
       text: "1  2  3"
-      color: Color.bar.text
+      color: Commons.Color.bar.text
       font.family: Style.font.family
       font.pixelSize: Style.font.body
     }
@@ -245,7 +245,7 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         visible: host.section === "center"
         text: "Sunday 18:30"
-        color: Color.bar.text
+        color: Commons.Color.bar.text
         font.family: Style.font.family
         font.pixelSize: Style.font.body
         rightPadding: Style.space(8)

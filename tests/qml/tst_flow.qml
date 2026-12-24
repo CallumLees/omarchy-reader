@@ -83,6 +83,8 @@ Item {
       for (var i = 0; i < 6; i++) keyClick(Qt.Key_J)
       keyClick(Qt.Key_Space)
       tryVerify(function() { return service.posBlock > 0 }, 3000)
+      // The scroll glides: where it ends is the place to come back from.
+      wait(300)
       var before = service.posBlock
       keyClick(Qt.Key_Space, Qt.ShiftModifier)
       tryVerify(function() { return service.posBlock < before }, 3000)

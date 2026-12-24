@@ -3,6 +3,7 @@ import QtTest
 import Quickshell
 import Quickshell.Io
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 // Harness self-test under qmltestrunner: the real Omarchy kit loads, the
@@ -35,7 +36,7 @@ Item {
 
   Rectangle {
     anchors.fill: parent
-    color: Color.popups.background
+    color: Commons.Color.popups.background
 
     PanelKeyCatcher {
       id: keys
@@ -51,7 +52,7 @@ Item {
 
         Text {
           text: "harness test"
-          color: Color.foreground
+          color: Commons.Color.foreground
           font.family: Style.font.family
           font.pixelSize: Style.font.subtitle
         }
@@ -67,7 +68,7 @@ Item {
 
     function test_kit_theme() {
       verify(Style.font.body >= 1)
-      verify(String(Color.foreground).length > 0)
+      verify(String(Commons.Color.foreground).length > 0)
       verify(button.implicitHeight > 0)
     }
 

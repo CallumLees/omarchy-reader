@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Window
 import qs.Commons
+import qs.Commons as Commons
 
 // Test stand-in for qs.Ui.KeyboardPanel. The real one is a layer-shell
 // PanelWindow; this is an item that reparents itself over the harness
@@ -18,7 +19,7 @@ FocusScope {
   property int padding: Style.spacing.popupPadding
   property int contentWidth: Style.space(280)
   property int contentHeight: Style.space(200)
-  property var borderSpec: Border.surfaceSpec("popups", "border", Color.popups.border, Math.max(1, Style.space(2)))
+  property var borderSpec: Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Math.max(1, Style.space(2)))
   property bool centerOnBar: false
   property bool open: false
   property int gap: Style.gapsOut
@@ -164,7 +165,7 @@ FocusScope {
     y: root.cardOrigin.y
     width: root.contentWidth
     height: root.contentHeight
-    color: Color.popups.background
+    color: Commons.Color.popups.background
     border.color: Border.color(root.borderSpec)
     border.width: Border.uniformWidth(root.borderSpec)
     radius: Style.cornerRadius

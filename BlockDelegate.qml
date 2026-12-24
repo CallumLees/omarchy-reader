@@ -75,7 +75,9 @@ Item {
   // ---- where a page may be cut (the reader's pages)
   //
   // All in this block's own coordinates. Text can be cut between any two
-  // lines; a picture or a rule only before or after; a table between rows.
+  // lines; a table between rows; a picture or a rule only before or after,
+  // but for a page shown as it is printed, which says where its own lines
+  // of print leave room.
 
   readonly property real textTop: gap + padding
   // Counted from the height, which is what is drawn: the text item's own
@@ -85,9 +87,21 @@ Item {
   // tall, and half a heading is no way to end a page.
   readonly property bool whole: !textual || kind === "h"
   readonly property int textLength: textual ? body.length : 1
+  readonly property bool sheet: kind === "img" && Array.isArray(block.cut) && block.cut.length > 0
+  readonly property bool parted: kind === "tbl" || sheet
 
+  // The heights between which a table or a printed page stays whole.
   function rowEdges() {
     var edges = [gap]
+    if (sheet) {
+      var scale = bodyHeight / Math.max(1, block.h)
+      for (var c = 0; c < block.cut.length; c++) {
+        var at = gap + Math.round(block.cut[c] * scale)
+        if (at > edges[edges.length - 1] && at < height) edges.push(at)
+      }
+      edges.push(height)
+      return edges
+    }
     var grid = table.item
     if (!grid) return edges
     var y = gap
@@ -111,7 +125,7 @@ Item {
       if (fit >= lines) fit = lines - 1
       return fit <= 0 ? 0 : textTop + fit * lineStep
     }
-    if (kind === "tbl") {
+    if (parted) {
       var edges = rowEdges()
       var best = 0
       for (var i = 1; i < edges.length; i++) if (edges[i] <= offset) best = edges[i]
@@ -128,7 +142,7 @@ Item {
       var line = Math.max(0, Math.min(lines - 1, Math.floor((offset - textTop) / lineStep)))
       return line === 0 ? gap : textTop + line * lineStep
     }
-    if (kind === "tbl") {
+    if (parted) {
       var edges = rowEdges()
       var best = gap
       for (var i = 0; i < edges.length - 1; i++) if (edges[i] <= offset) best = edges[i]
@@ -145,7 +159,7 @@ Item {
       var line = Math.ceil((offset - textTop) / lineStep)
       return line >= lines ? height : textTop + Math.max(1, line) * lineStep
     }
-    if (kind === "tbl") {
+    if (parted) {
       var edges = rowEdges()
       for (var i = 0; i < edges.length - 1; i++) if (edges[i] >= offset) return edges[i]
     }
@@ -231,7 +245,9 @@ Item {
 
   Rectangle {
     visible: cell.block.q === 1 && cell.textual
-    x: Math.max(0, cell.inset - Math.round(cell.em * 0.9))
+    // Left of the marker of an item in a list, in line with the text around it.
+    x: Math.max(0, cell.inset - (cell.kind === "li" ? cell.markerWidth + Math.round(cell.em * 0.6) : 0)
+                   - Math.round(cell.em * 0.9))
     y: cell.gap
     width: 2
     height: cell.bodyHeight
@@ -318,11 +334,13 @@ Item {
 
     sourceComponent: Item {
       // Pictures are shown at their own size when they fit, shrunk to the
-      // column or to most of a page when they do not, never enlarged.
+      // column or to most of a page when they do not, never enlarged. A
+      // printed page is as wide as the column however tall that makes it:
+      // it is there to be read.
       readonly property real naturalWidth: cell.block.w > 0 ? cell.block.w : image.implicitWidth
       readonly property real naturalHeight: cell.block.h > 0 ? cell.block.h : image.implicitHeight
       readonly property real fit: naturalWidth > 0 && naturalHeight > 0
-        ? Math.min(1, cell.width / naturalWidth, cell.maxPictureHeight / naturalHeight) : 1
+        ? Math.min(1, cell.width / naturalWidth, cell.sheet ? 1 : cell.maxPictureHeight / naturalHeight) : 1
       readonly property real shownWidth: naturalWidth > 0 ? Math.round(naturalWidth * fit) : Math.round(cell.width * 0.5)
       readonly property real shownHeight: naturalHeight > 0 ? Math.round(naturalHeight * fit) : Math.round(cell.width * 0.3)
 
@@ -344,13 +362,17 @@ Item {
         height: parent.shownHeight
         source: cell.block.src ? Reader.pathToFileUrl(cell.block.src) : ""
         asynchronous: true
+        // A page printed sideways is stored as it is and marked to be shown
+        // upright; its size is not limited, since a limit counts for the
+        // picture as stored.
+        autoTransform: cell.block.turn === 1
         // Bounded by what is drawn and by the file's own size (a larger
         // request would decode an enlarged copy).
-        sourceSize.width: cell.block.w > 0
+        sourceSize.width: cell.block.turn === 1 ? 0 : cell.block.w > 0
           ? Math.min(cell.block.w, Math.ceil(cell.width * Screen.devicePixelRatio))
           : Math.ceil(cell.width * Screen.devicePixelRatio)
-        sourceSize.height: cell.block.h > 0
-          ? Math.min(cell.block.h, Math.ceil(cell.maxPictureHeight * Screen.devicePixelRatio))
+        sourceSize.height: cell.block.turn === 1 ? 0 : cell.block.h > 0
+          ? (cell.sheet ? cell.block.h : Math.min(cell.block.h, Math.ceil(cell.maxPictureHeight * Screen.devicePixelRatio)))
           : Math.ceil(cell.maxPictureHeight * Screen.devicePixelRatio)
         fillMode: Image.PreserveAspectFit
       }

@@ -3,7 +3,7 @@
 
 Real files for the real backend: an EPUB 2 with nested contents, a cover and
 emphasis that exists only in its stylesheet; an EPUB 3 with a nav document
-and no cover; an encrypted book; and a PDF.
+and no cover; an encrypted book; a PDF; and a DjVu file.
 
 `make_books.py --second-edition FILE` writes the first book again with a
 preface ahead of its text: the same title, other content.
@@ -16,11 +16,28 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "py"))
 
 import epubkit  # noqa: E402
+import pdfkit  # noqa: E402
 
 SENTENCE = ("The road went on, as roads do, past the mill and the three poplars, and nobody "
             "who walked it that morning thought to ask where it meant to end. ")
 HEAD = '<link rel="stylesheet" type="text/css" href="style.css"/>'
 STYLE = ".em { font-style: italic } .strong { font-weight: bold } .note { vertical-align: super; font-size: 0.7em }"
+
+
+def printed(directory):
+    """A PDF of six pages, with a running head, page numbers and a chapter every other page."""
+    words = SENTENCE.split()
+    lines = [" ".join(words[start:start + 9]) for start in range(0, len(words), 9)]
+    pages = []
+    for number in range(1, 7):
+        page = pdfkit.Page().text(72, 40, "A Printed Paper", "italic", 9).text(300, 760, str(number), size=9)
+        if number % 2:
+            page.text(72, 100, "Chapter %d" % (number // 2 + 1), "sans", 20)
+        for paragraph in range(5):
+            page.lines(72, 140 + 90 * paragraph, ["Page %d, paragraph %d. The way there" % (number, paragraph + 1)] + lines)
+        pages.append(page)
+    pages[1].box(200, 600, 200, 90)
+    return pdfkit.make(directory, "paper.pdf", pages, title="A Printed Paper", author="Ann Walker")
 
 
 def chapter(number):
@@ -90,8 +107,9 @@ def main(argv):
     long_walk(directory)
     short_notes(directory)
     locked(directory)
-    with open(os.path.join(directory, "manual.pdf"), "wb") as handle:
-        handle.write(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n1 0 obj\n<< >>\nendobj\ntrailer\n<< >>\n%%EOF\n")
+    printed(directory)
+    with open(os.path.join(directory, "manual.djvu"), "wb") as handle:
+        handle.write(b"AT&TFORM\x00\x00\x00\x10DJVU")
     return 0
 
 

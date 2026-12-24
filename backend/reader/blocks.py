@@ -624,14 +624,15 @@ class BookBuilder:
             records.append((name, start, title))
         return records
 
-    def anchor(self, fragment: str) -> None:
-        """An id in the current section: it names the next block emitted."""
+    def anchor(self, fragment: str, name: str | None = None) -> None:
+        """An id in the current section, or in `name`: it names the next block emitted."""
         if not fragment or len(fragment) > 512:
             return
-        key = (self._current, fragment)
+        name = self._current if name is None else name
+        key = (name, fragment)
         if key not in self._anchors:
             self._anchors[key] = len(self.blocks)
-            self._folded.setdefault((self._current, fragment.casefold()), len(self.blocks))
+            self._folded.setdefault((name, fragment.casefold()), len(self.blocks))
 
     def add(self, block: dict, *, size: float = 0.0, emphatic: bool = False) -> int:
         """Append a block and return its index.

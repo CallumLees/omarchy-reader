@@ -253,7 +253,7 @@ class ScanTest(LibraryCase):
     def test_warm_scan_only_stats(self):
         self.book("a.epub", title="A", docs=(("c.xhtml", "<p>a</p>"),))
         self.book("b.epub", title="B", docs=(("c.xhtml", "<p>b</p>"),))
-        self.write("manual.pdf", b"%PDF-1.4 ...")
+        self.write("scan.djvu", b"AT&TFORM\x00\x00\x00\x10DJVU")
         self.write("garbage.epub", b"never an archive")
         self.write("story.mobi", b"\x00" * 60 + b"BOOKMOBI" + b"\x00" * 200)
         noise = bytes(range(256)) * 8
@@ -472,13 +472,15 @@ class ScanTest(LibraryCase):
             second = self.scan()["books"][0]
         self.assertEqual((second["title"], second["author"], second["error"]), ("Once", "Jacob Grimm", ""))
 
-    def test_external_formats(self):
+    @mock.patch.object(library.poppler, "available", return_value=False)
+    def test_external_formats(self, _available):
         self.write("User_Manual.pdf", b"%PDF-1.4 ...")
         self.write("scan.djvu", b"AT&TFORM\x00\x00\x00\x10DJVU")
         entries = self.scan()["books"]
         self.assertEqual([(entry["title"], entry["format"], entry["external"], entry["error"], entry["cover"])
                           for entry in entries],
                          [("scan", "djvu", True, "", ""), ("User Manual", "pdf", True, "", "")])
+        self.assertEqual([entry["external"] for entry in self.scan()["books"]], [True, True])
         for entry in entries:
             with self.assertRaises(ReaderError) as caught:
                 library.open_book(entry["path"], self.cache)
@@ -687,6 +689,19 @@ class OpenTest(LibraryCase):
         self.assertEqual((second["key"], second["cached"]), (first["key"], False))
         self.assertEqual(self.load(second)["path"], moved)
 
+    def test_a_book_moved_to_another_folder_is_not_converted_again(self):
+        path = self.book("moved.epub")
+        first = library.open_book(path, self.cache)
+        folder = os.path.join(self.root, "elsewhere")
+        os.makedirs(folder)
+        moved = os.path.join(folder, "moved.epub")
+        os.rename(path, moved)
+        self.assertEqual(library.open_book(moved, self.cache), dict(first, cached=True))
+        with open(first["book"], encoding="utf-8") as handle:
+            record = json.load(handle)
+        self.assertEqual(record["path"], moved)
+        self.assertTrue(record["blocks"])
+
     def test_damaged_cache_is_not_trusted(self):
         path = self.book()
         result = library.open_book(path, self.cache)
@@ -838,8 +853,8 @@ class InfoTest(LibraryCase):
         self.assertEqual(caught.exception.code, "drm")
 
     def test_info_for_an_external_format(self):
-        result = library.info(self.write("manual.pdf", b"%PDF-1.4"))
-        self.assertEqual((result["external"], result["format"], result["toc"], result["blocks"]), (True, "pdf", [], 0))
+        result = library.info(self.write("scan.djvu", b"AT&TFORM\x00\x00\x00\x10DJVU"))
+        self.assertEqual((result["external"], result["format"], result["toc"], result["blocks"]), (True, "djvu", [], 0))
 
 
 if __name__ == "__main__":

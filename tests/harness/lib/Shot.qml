@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Window
 import Quickshell
 import qs.Commons
+import qs.Commons as Commons
 
 // Offscreen window that grabs itself to a PNG and exits. Declare content
 // as children; pass `out=/path.png` to run.sh. Scenarios that need to act
@@ -15,7 +16,7 @@ Window {
   property alias holder: holder
 
   visible: true
-  color: Color.background
+  color: Commons.Color.background
 
   function shoot(path, then) {
     var ok = win.contentItem.grabToImage(function(result) {

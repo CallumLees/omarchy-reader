@@ -28,9 +28,14 @@ BOOKS = [
     ("a4", "no-cover.epub", "A Book With No Cover Art Whatsoever", "Anonymous", None, {}),
     ("a5", "wide-cover.epub", "Wide Cover", "Landscape Press", (150, 120, 40), {"wide": True}),
     ("a6", "locked.epub", "Locked Book", "Some Publisher", (70, 70, 70), {"drm": True}),
-    ("a7", "manual.pdf", "A Fixed-Layout Manual", "", None, {"external": True}),
+    ("a7", "manual.djvu", "A Fixed-Layout Manual", "", None, {"external": True}),
     ("a8", "essays.epub", "Essays", "Michel de Montaigne", (96, 60, 110), {}),
     ("a9", "zen.epub", "Zen and the Art of Reading on a Status Bar", "R. M. Pirsig", (40, 100, 110), {}),
+]
+# Opened by name, but in no library.
+UNLISTED = [
+    ("b1", "sheets.pdf", "Printed Sheets", "", None, {"sheets": True}),
+    ("b2", "broken.pdf", "Broken", "", None, {"broken": True}),
 ]
 
 
@@ -103,7 +108,7 @@ def entry(cache, spec):
     return {
         "key": key,
         "path": os.path.join(library_dir(), name),
-        "format": "pdf" if extra.get("external") else "epub",
+        "format": "djvu" if extra.get("external") else "epub",
         "title": title,
         "author": author,
         "cover": cover,
@@ -120,8 +125,44 @@ PARAGRAPH = ("The quick brown fox jumps over the lazy dog, and having done so on
              "whether the exercise was worth repeating; the dog, for its part, offers no opinion. ")
 
 
+def printed_png(width, lines):
+    """A printed page: 40 pixels a line, the upper 24 of them black."""
+    black = b"\0" + (b"\0" * 18 + b"\xff" * 6) * (width // 24)
+    white = b"\0" + b"\xff" * (width // 24 * 24)
+    rows = (black * 24 + white * 16) * lines
+
+    def chunk(kind, data):
+        body = kind + data
+        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
+
+    return (b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", width // 24 * 24, lines * 40, 8, 0, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows, 6))
+            + chunk(b"IEND", b""))
+
+
+def build_sheets(cache, spec):
+    """A PDF with nothing in it but pages to be shown as they are."""
+    key, name, title, author, _, _ = spec
+    sheet = os.path.join(cache, "books", key, "img", "0001.png")
+    write(sheet, printed_png(1200, 45))
+    plain = os.path.join(cache, "books", key, "img", "0002.png")
+    write(plain, png(300, 1500, (90, 90, 90)))
+    blocks = [{"k": "img", "src": sheet, "w": 1200, "h": 1800, "alt": "Page %d" % (number + 1),
+               "cut": [40 * line - 8 for line in range(1, 45)]} for number in range(3)]
+    blocks[0]["s"] = 2
+    blocks.append({"k": "img", "src": plain, "w": 300, "h": 1500, "alt": "A tall picture"})
+    return {
+        "v": 1, "conv": CONV, "key": key, "format": "pdf",
+        "path": os.path.join(library_dir(), name), "size": 1000, "mtime": 1780000000,
+        "title": title, "author": author, "language": "", "sections": [0], "toc": [], "blocks": blocks,
+    }
+
+
 def build_book(cache, spec):
     key, name, title, author, colour, extra = spec
+    if extra.get("sheets"):
+        return build_sheets(cache, spec)
     blocks = []
     toc = []
     sections = []
@@ -205,16 +246,20 @@ def main(argv):
 
     if command == "open" and len(args) > 1:
         name = os.path.basename(args[1])
-        for spec in BOOKS:
+        for spec in BOOKS + UNLISTED:
             if spec[1] != name:
                 continue
+            if spec[5].get("broken"):
+                print(json.dumps({"ok": False, "error": {
+                    "code": "corrupt", "message": "This PDF is damaged and can't be opened."}}))
+                return 1
             if spec[5].get("drm"):
                 print(json.dumps({"ok": False, "error": {
                     "code": "drm", "message": "This book is protected by DRM and can't be opened."}}))
                 return 1
             if spec[5].get("external"):
                 print(json.dumps({"ok": False, "error": {
-                    "code": "unsupported", "message": "PDF files open in your PDF viewer, not in Reader."}}))
+                    "code": "unsupported", "message": "DjVu files open in your document viewer, not in Reader."}}))
                 return 1
             out = os.path.join(cache, "books", spec[0], "book.json")
             cached = os.path.exists(out)

@@ -116,6 +116,15 @@ def _jpeg_size(data: bytes) -> tuple[int, int]:
     return 0, 0
 
 
+def turn_jpeg(data: bytes, turn: int) -> bytes:
+    """Mark a JPEG to be shown turned a quarter to the right (1) or the left (-1)."""
+    if turn not in (1, -1) or data[:2] != b"\xff\xd8":
+        return data
+    tag = struct.pack(">HHIHH", 0x0112, 3, 1, 6 if turn > 0 else 8, 0)
+    exif = b"Exif\0\0MM\0*" + struct.pack(">IH", 8, 1) + tag + bytes(4)
+    return data[:2] + b"\xff\xe1" + struct.pack(">H", len(exif) + 2) + exif + data[2:]
+
+
 def _webp_size(data: bytes) -> tuple[int, int]:
     chunk = data[12:16]
     if chunk == b"VP8 " and data[23:26] == b"\x9d\x01\x2a":

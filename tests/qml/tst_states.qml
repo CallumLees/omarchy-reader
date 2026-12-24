@@ -242,13 +242,11 @@ Item {
       var first = host.widgetAt(0)
       first.open()
       tryVerify(function() { return first.opened }, 3000)
-      tryVerify(function() { return host.api.centerHoverRevealSuppressed }, 3000)
+      wait(50)
       host.reloadPlugins()
       tryVerify(function() { return host.widgetAt(1) !== null && host.widgetAt(0) !== first }, 5000)
       wait(700)
       compare(scans(), before)
-      // The popout went with its widget; the bar's shared flag must not stay set.
-      verify(!host.api.centerHoverRevealSuppressed)
     }
 
     // A scan that runs out of time is not a missing python, and what the

@@ -15,7 +15,7 @@ import time
 import traceback
 from types import ModuleType
 
-from . import CONVERTER_VERSION, images
+from . import CONVERTER_VERSION, images, poppler
 from .archive import Archive
 from .blocks import clean, plain_text
 from .errors import ReaderError
@@ -48,9 +48,9 @@ _EXTENSIONS = (
     (".fbz", "fb2"), (".txt", "text"), (".htm", "html"), (".cbz", "comic"), (".pdf", "pdf"),
 )
 _MODULES = {"epub": "epub", "mobi": "mobi", "fb2": "fb2", "text": "text", "html": "text",
-            "comic": "comic"}
+            "comic": "comic", "pdf": "pdf"}
 _EXTERNAL = {
-    "pdf": "PDF files open in your PDF viewer, not in Reader.",
+    "pdf": "PDF files need the poppler package to open in Reader.",
     "djvu": "DjVu files open in your document viewer, not in Reader.",
 }
 _NOT_YET = {
@@ -60,6 +60,7 @@ _NOT_YET = {
     "text": "Text files can't be opened by this version of Reader.",
     "html": "Web pages can't be opened by this version of Reader.",
     "comic": "Comic archives can't be opened by this version of Reader.",
+    "pdf": "PDF files can't be opened by this version of Reader.",
 }
 _NOT_A_BOOK = "This file isn't a book Reader can open."
 _MISSING = "That book is no longer there."
@@ -199,9 +200,15 @@ def _hidden(name: str) -> bool:
     return any(part.startswith(".") or part == "__MACOSX" for part in name.split("/"))
 
 
+def _is_external(kind: str | None) -> bool:
+    """Whether files of a format are listed but left to the system's viewer."""
+    # Poppler comes with Omarchy, but nothing makes it stay.
+    return kind in _EXTERNAL and not (kind == "pdf" and poppler.available())
+
+
 def _load(kind: str | None) -> ModuleType:
     """The module that reads a format; ReaderError("unsupported") when there is none."""
-    if kind in _EXTERNAL:
+    if _is_external(kind):
         raise ReaderError("unsupported", _EXTERNAL[kind])
     if kind not in _MODULES:
         raise ReaderError("unsupported", _NOT_A_BOOK)
@@ -279,13 +286,17 @@ def _describe(path: str, size: int, mtime: int) -> tuple[dict, bytes | None]:
     module = None
     meta = None
     try:
-        if kind in _EXTERNAL:
+        if _is_external(kind):
             entry["external"] = True
         else:
             module = _load(kind)
             meta = module.read_meta(path)
     except ReaderError as error:
-        entry["error"] = error.message
+        if error.message == poppler.LOCKED:
+            # A viewer can ask for the password; Reader has nowhere to.
+            entry["external"] = True
+        else:
+            entry["error"] = error.message
     except Exception:  # whatever a format module trips over, the file is still listed
         traceback.print_exc(file=sys.stderr)
         entry["error"] = _INTERNAL
@@ -372,6 +383,9 @@ def _still_good(entry: dict, size: int, mtime: int) -> bool:
         return False
     # A format that had no reader last time may have gained one since.
     if entry["error"] in _NOT_YET.values() and _has_reader(entry["format"]):
+        return False
+    # Nor does a format stay with the viewer once Reader can show it.
+    if entry["format"] in _EXTERNAL and entry["external"] != _is_external(entry["format"]):
         return False
     return not entry["cover"] or os.path.isfile(entry["cover"])
 
@@ -478,6 +492,22 @@ def _is_current(book_path: str, header: bytes) -> bool:
         return False
 
 
+def _moved(book_path: str, header: str) -> bool:
+    """Whether a book that is not current is so only because its file is in
+    another folder now; it is then made current. A scan takes minutes to convert."""
+    try:
+        with open(book_path, "rb") as handle:
+            data = handle.read(BOOK_LIMIT + 1)
+        end = data.index(b',"title":')
+        old, new = json.loads(data[:end] + b"}"), json.loads(header[:-1] + "}")
+        if os.path.basename(old.pop("path")) != os.path.basename(new.pop("path")) or old != new:
+            return False
+        write_atomic(book_path, header.encode("utf-8", "replace") + data[end + 1:])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return False
+    return True
+
+
 def _book_body(book: object, path: str) -> dict:
     """The part of book.json a format module supplies, in a fixed order."""
     blocks = list(_field(book, "blocks") or [])
@@ -507,7 +537,7 @@ def open_book(path: str, cache: str) -> dict:
     folder = os.path.join(cache, "books", key)
     target = os.path.join(folder, "book.json")
     header = _header(key, kind, path, size, mtime)
-    cached = _is_current(target, header.encode("utf-8", "replace"))
+    cached = _is_current(target, header.encode("utf-8", "replace")) or _moved(target, header)
     if cached:
         try:
             os.utime(target)  # the pruning order is "least recently opened"
@@ -587,7 +617,7 @@ def info(path: str) -> dict:
     path = os.path.abspath(os.path.expanduser(path))
     size, mtime = _stat(path)
     kind = detect(path)
-    if kind in _EXTERNAL:
+    if _is_external(kind):
         entry = _blank_entry(path, size, mtime)
         entry.update(key=book_key(path), format=kind, external=True)
         return {"ok": True, **entry, "toc": [], "blocks": 0}

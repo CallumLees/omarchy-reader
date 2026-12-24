@@ -68,6 +68,7 @@ eq("saving a position keeps the settings",
                  return [n.paged, n.look]; })(), [true, "day"]);
 eq("looks go round", [F.nextOf(F.LOOKS, "auto"), F.nextOf(F.LOOKS, "day"), F.nextOf(F.LOOKS, "night"), F.nextOf(F.LOOKS, "?")],
    ["day", "night", "auto", "auto"]);
+eq("every look has a name of its own", F.LOOKS.map(F.lookName), ["Omarchy", "Day", "Night"]);
 
 // ---- state
 eq("empty state on garbage", F.parseState("{broken"), F.emptyState());

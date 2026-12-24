@@ -2,4 +2,4 @@
 
 # Bump whenever a change can alter block boundaries or order: saved reading
 # positions trust a block index only for the version that produced it.
-CONVERTER_VERSION = "1"
+CONVERTER_VERSION = "2"
